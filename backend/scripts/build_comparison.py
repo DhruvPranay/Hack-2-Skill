@@ -35,7 +35,7 @@ def one(job: tuple[str, int]) -> dict:
 def main():
     jobs = [(plan, shift) for plan in PLANS for shift in SHIFTS]
     with ProcessPoolExecutor() as pool:
-        results = dict(zip(jobs, pool.map(one, jobs)))
+        results = dict(zip(jobs, pool.map(one, jobs), strict=False))
 
     plans = {}
     for plan in PLANS:

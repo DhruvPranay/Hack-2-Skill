@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { send, type Item, type Sos, type World } from './live'
+import { useRef, useState, type FormEvent } from 'react'
+import type { Item, Run, Sos, World } from './live'
 
 const SAMPLES = [
   {
@@ -19,7 +19,10 @@ const SAMPLES = [
 const ITEMS: Item[] = ['water', 'food', 'medicine']
 const URGENCY = { critical: 'Critical', high: 'High priority', normal: 'Normal priority' }
 
-type Run = (...args: Parameters<typeof send>) => Promise<boolean>
+// So screen readers use the right voice for each message.
+const LANG: Record<string, string> = {
+  Tamil: 'ta', Hindi: 'hi', Telugu: 'te', English: 'en', Hinglish: 'hi-Latn', Tanglish: 'ta-Latn',
+}
 
 export function SosInbox({ world, run, onClose }: { world: World; run: Run; onClose: () => void }) {
   const [text, setText] = useState('')
@@ -76,9 +79,10 @@ export function SosInbox({ world, run, onClose }: { world: World; run: Run; onCl
 
 function Message({ sos, world, run }: { sos: Sos; world: World; run: Run }) {
   const place = world.shelters.find((s) => s.id === sos.shelter)?.name
+  const row = useRef<HTMLLIElement>(null)
   return (
-    <li className={sos.status}>
-      <p className="sos-text">{sos.text}</p>
+    <li ref={row} className={sos.status} tabIndex={-1}>
+      <p className="sos-text" lang={LANG[sos.language]}>{sos.text}</p>
       {sos.summary && <p className="sos-summary">{sos.summary}</p>}
       {sos.status === 'reading' && <p className="sos-state">Claude is reading this…</p>}
       {sos.status === 'sending' && (
@@ -94,21 +98,28 @@ function Message({ sos, world, run }: { sos: Sos; world: World; run: Run }) {
           <b className="critical">Rescue needed</b> Call the rescue team
         </p>
       )}
-      {sos.status === 'review' && <Review sos={sos} world={world} run={run} />}
+      {sos.status === 'review' && (
+        // The form is replaced once sent, so focus moves to the message itself.
+        <Review sos={sos} world={world} run={run} onDone={() => row.current?.focus()} />
+      )}
     </li>
   )
 }
 
 /** Starts with whatever Claude understood; the person fills in the rest. */
-function Review({ sos, world, run }: { sos: Sos; world: World; run: Run }) {
+function Review({ sos, world, run, onDone }: { sos: Sos; world: World; run: Run; onDone: () => void }) {
   const [shelter, setShelter] = useState(sos.shelter ?? '')
   const [people, setPeople] = useState(sos.people?.toString() ?? '')
   const [items, setItems] = useState<Item[]>(sos.items)
   const [critical, setCritical] = useState(sos.urgency === 'critical')
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
-    run('POST', `/sos/${sos.id}/send`, { shelter, people: Number(people), items, critical })
+    const help = { shelter, people: Number(people), items, critical }
+    if (await run('POST', `/sos/${sos.id}/send`, help)) onDone()
+  }
+  const dismiss = async () => {
+    if (await run('POST', `/sos/${sos.id}/dismiss`)) onDone()
   }
   const toggle = (item: Item) =>
     setItems(items.includes(item) ? items.filter((i) => i !== item) : [...items, item])
@@ -157,11 +168,7 @@ function Review({ sos, world, run }: { sos: Sos; world: World; run: Run }) {
         <button className="button primary small" disabled={items.length === 0}>
           Send help
         </button>
-        <button
-          type="button"
-          className="button small"
-          onClick={() => run('POST', `/sos/${sos.id}/dismiss`)}
-        >
+        <button type="button" className="button small" onClick={dismiss}>
           Dismiss
         </button>
       </div>

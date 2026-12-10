@@ -56,7 +56,9 @@ export function Comparison({ onClose }: { onClose: () => void }) {
           <table>
             <thead>
               <tr>
-                <td />
+                <th scope="col">
+                  <span className="visually-hidden">Measure</span>
+                </th>
                 {PLANS.map((p) => (
                   <th key={p.id} scope="col" className={p.id}>
                     {p.name}

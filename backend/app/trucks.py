@@ -1,7 +1,7 @@
 """Truck movement along road edges."""
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 from shapely.geometry import LineString, Point
 from shapely.ops import substring
@@ -9,7 +9,7 @@ from shapely.ops import substring
 from .roads import Edge, RoadNetwork
 
 
-class Status(str, Enum):
+class Status(StrEnum):
     IDLE = "idle"            # parked at its depot
     DELIVERING = "delivering"
     RETURNING = "returning"

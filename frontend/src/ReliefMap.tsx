@@ -9,16 +9,23 @@ import {
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Feature, FeatureCollection } from 'geojson'
-import type { Item, LonLat, Shelter, Tick, World } from './live'
+import type { Item, LonLat, Shelter, Tick, TruckStatus, World } from './live'
 
 // The bundler moves files around, so MapLibre must be told where its worker is.
 setWorkerUrl(workerUrl)
 
-const INK ='#15324a'
+const INK = '#15324a'
 const FLOOD = '#1667c7'
 const DANGER = '#c8321f'
 const RISK = '#c46a00'
 const OLD_ROUTE_SECONDS = 12
+const STATUS_TEXT: Record<TruckStatus, string> = {
+  idle: 'at its depot',
+  delivering: 'delivering',
+  returning: 'heading back',
+  waiting: 'stopped, no dry road ahead',
+  caught: 'stuck in a flood',
+}
 
 const VIEW: LngLatBoundsLike = [80.15, 12.935, 80.305, 13.122]
 const LIMITS: LngLatBoundsLike = [80.0, 12.895, 80.47, 13.165]
@@ -85,10 +92,11 @@ const STYLE: StyleSpecification = {
   ],
 }
 
-function element(className: string, html = '') {
-  const el = document.createElement('div')
+/** Built without HTML strings, so no text can ever turn into markup. */
+function element(tag: string, className = '', ...children: HTMLElement[]) {
+  const el = document.createElement(tag)
   el.className = className
-  el.innerHTML = html
+  el.append(...children)
   return el
 }
 
@@ -98,14 +106,14 @@ function lowest(shelter: Shelter): [Item, number] {
 
 interface Props {
   world: World | null
-  onTick: RefObject<(tick: Tick) => void>
+  onTickRef: RefObject<(tick: Tick) => void>
   drawing: boolean
   onDrawn: (ring: LonLat[] | null) => void
   onClearFlood: (id: string) => void
   focus: { at: LonLat } | null
 }
 
-export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus }: Props) {
+export function ReliefMap({ world, onTickRef, drawing, onDrawn, onClearFlood, focus }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapGL | null>(null)
   const markers = useRef(new Map<string, Marker>())
@@ -186,13 +194,13 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
 
     for (const s of world.suppliers) {
       const el = marker(`supplier:${s.id}`, s.at, () =>
-        new Marker({ element: element('place supplier', '<i></i><span></span>'), anchor: 'left', offset: [-7, 0] }),
+        new Marker({ element: element('div', 'place supplier', element('i'), element('span')), anchor: 'left', offset: [-7, 0] }),
       )
       el.querySelector('span')!.textContent = s.name
     }
     for (const s of world.shelters) {
       const el = marker(`shelter:${s.id}`, s.at, () =>
-        new Marker({ element: element('place shelter', '<i></i><span><b></b><em></em></span>'), anchor: 'left', offset: [-7, 0] }),
+        new Marker({ element: element('div', 'place shelter', element('i'), element('span', '', element('b'), element('em'))), anchor: 'left', offset: [-7, 0] }),
       )
       const [item, hours] = lowest(s)
       const sos = world.sos.some((m) => m.shelter === s.id && m.status === 'sending')
@@ -202,19 +210,24 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
       el.classList.toggle('urgent', hours < 3)
     }
     for (const t of world.trucks) {
-      const el = marker(`truck:${t.id}`, t.at, () => new Marker({ element: element('truck') }))
+      const el = marker(`truck:${t.id}`, t.at, () => new Marker({ element: element('div', 'truck') }))
       el.textContent = t.id
+      el.setAttribute('role', 'img')
+      el.setAttribute('aria-label', `Truck ${t.id}, ${STATUS_TEXT[t.status]}`)
       // Keep MapLibre's own classes; swap only ours.
-      for (const s of ['idle', 'delivering', 'returning', 'waiting', 'caught']) {
+      for (const s of Object.keys(STATUS_TEXT)) {
         el.classList.toggle(s, s === t.status)
       }
     }
     for (const f of world.floods) {
       const top = f.ring.reduce((a, b) => (b[1] > a[1] ? b : a))
       marker(`flood:${f.id}`, top, () => {
-        const el = element('flood-label', '<span></span><button type="button">Clear</button>')
-        el.querySelector('span')!.textContent = f.name
-        const button = el.querySelector('button')!
+        const name = element('span')
+        const button = element('button')
+        const el = element('div', 'flood-label', name, button)
+        name.textContent = f.name
+        button.textContent = 'Clear'
+        button.setAttribute('type', 'button')
         button.setAttribute('aria-label', `Clear ${f.name}`)
         button.addEventListener('click', () => onClearFlood(f.id))
         return new Marker({ element: el, anchor: 'bottom', offset: [0, -4] })
@@ -223,7 +236,7 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
     for (const r of world.risks) {
       const top = r.ring.reduce((a, b) => (b[1] > a[1] ? b : a))
       marker(`risk:${r.id}`, top, () =>
-        new Marker({ element: element('risk-label'), anchor: 'bottom', offset: [0, -4] }),
+        new Marker({ element: element('div', 'risk-label'), anchor: 'bottom', offset: [0, -4] }),
       ).textContent = `At risk: ${r.name}`
     }
     for (const [id, m] of markers.current) {
@@ -236,12 +249,12 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
 
   // Ten times a second: move the trucks without re-rendering React.
   useEffect(() => {
-    onTick.current = (tick) => {
+    onTickRef.current = (tick) => {
       for (const [id, t] of Object.entries(tick.trucks)) {
         markers.current.get(`truck:${id}`)?.setLngLat(t.at)
       }
     }
-  }, [onTick])
+  }, [onTickRef])
 
   useEffect(() => {
     if (focus) mapRef.current?.easeTo({ center: focus.at, zoom: 13.2 })
@@ -251,6 +264,7 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready || !drawing) return
+    const container = map.getContainer()
     const surface = map.getCanvasContainer()
     const sketch = map.getSource('sketch') as GeoJSONSource
     let ring: LonLat[] = []
@@ -286,7 +300,7 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
 
     map.dragPan.disable()
     map.touchZoomRotate.disable()
-    box.current!.classList.add('drawing')
+    container.classList.add('drawing')
     surface.addEventListener('pointerdown', down)
     surface.addEventListener('pointermove', move)
     surface.addEventListener('pointerup', up)
@@ -296,7 +310,7 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
       surface.removeEventListener('pointermove', move)
       surface.removeEventListener('pointerup', up)
       surface.removeEventListener('pointercancel', up)
-      box.current?.classList.remove('drawing')
+      container.classList.remove('drawing')
       if (mapRef.current !== map || !map.getSource('sketch')) return
       map.dragPan.enable()
       map.touchZoomRotate.enable()
@@ -305,5 +319,5 @@ export function ReliefMap({ world, onTick, drawing, onDrawn, onClearFlood, focus
     }
   }, [drawing, ready, onDrawn])
 
-  return <div ref={box} className="map" aria-label="Map of Chennai with floods, shelters and trucks" />
+  return <div ref={box} className="map" />
 }

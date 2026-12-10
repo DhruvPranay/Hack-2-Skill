@@ -1,20 +1,17 @@
 """Runs the agents on the real Chennai road data.  python -m pytest backend/tests"""
 
 import random
-import sys
 from pathlib import Path
 
 import pytest
 from shapely.geometry import Point
 
+from app.agents import ReliefTeam
+from app.roads import RoadNetwork
+from app.trucks import Status
+from app.world import World
+
 BACKEND = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(BACKEND))
-
-from app.agents import ReliefTeam  # noqa: E402
-from app.roads import RoadNetwork  # noqa: E402
-from app.trucks import Status  # noqa: E402
-from app.world import World  # noqa: E402
-
 ROADS = RoadNetwork(BACKEND / "data" / "roads.json")
 
 

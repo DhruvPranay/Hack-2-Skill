@@ -1,20 +1,15 @@
 """Rain, live and replayed. No test here uses the internet."""
 
 import asyncio
-import sys
 from datetime import datetime, timedelta
-from pathlib import Path
 
 import httpx2
 import pytest
 from shapely.geometry import Point
+from test_relief import BACKEND, ahead, assert_safe, delivering, run, team  # noqa: F401
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from app.scenario import WATCH_AREAS  # noqa: E402
-from app.weather import INDIA, Reading, Storm, WeatherError, fetch_live  # noqa: E402
-from test_relief import BACKEND, ahead, assert_safe, delivering, run, team  # noqa: E402, F401
+from app.scenario import WATCH_AREAS
+from app.weather import INDIA, Reading, Storm, WeatherError, fetch_live
 
 STORM = Storm(BACKEND / "data" / "storm.json")
 IDS = [a[0] for a in WATCH_AREAS]
@@ -116,7 +111,7 @@ def test_truck_steers_away_from_a_risky_area(team, monkeypatch):  # noqa: F811
     roads = team.world.roads
     shape = Point(ahead(truck, 2500)).buffer(350)
     ring = [roads.to_lonlat(x, y) for x, y in shape.exterior.coords]
-    monkeypatch.setattr("app.agents.WATCH_AREAS", [("low", "Low ground", 500, ring)])
+    monkeypatch.setattr("app.agents.sentinel.WATCH_AREAS", [("low", "Low ground", 500, ring)])
     before = truck.xy
     assert truck.route_hits([shape])
     team.rain(Reading("2023-12-04T06:00", {"low": 1.0}, {"low": 80}))

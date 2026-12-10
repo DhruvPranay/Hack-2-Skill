@@ -96,6 +96,7 @@ export interface World {
   paused: boolean
   bounds: [number, number, number, number]
   units: Record<Item, string>
+  places: { id: string; name: string }[]
   suppliers: Supplier[]
   shelters: Shelter[]
   trucks: Truck[]
@@ -125,13 +126,13 @@ const ROOM = (() => {
 
 /**
  * Keeps a live copy of the simulation. Full state goes through React; the
- * ten-per-second truck positions go straight to the map through `onTick`.
+ * ten-per-second truck positions go straight to the map through `onTickRef`.
  */
 export function useLive() {
   const [world, setWorld] = useState<World | null>(null)
   const [connected, setConnected] = useState(false)
   const [busy, setBusy] = useState(false)
-  const onTick = useRef<(tick: Tick) => void>(() => {})
+  const onTickRef = useRef<(tick: Tick) => void>(() => {})
 
   useEffect(() => {
     let socket: WebSocket
@@ -140,20 +141,21 @@ export function useLive() {
 
     const connect = () => {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-      socket = new WebSocket(`${scheme}://${location.host}/ws?room=${ROOM}`)
-      socket.onmessage = (event) => {
+      socket = new WebSocket(`${scheme}://${location.host}/ws`)
+      socket.addEventListener('open', () => socket.send(JSON.stringify({ room: ROOM })))
+      socket.addEventListener('message', (event) => {
         const message = JSON.parse(event.data)
         setConnected(true)
         if (message.type === 'state') setWorld(message)
-        else onTick.current(message)
-      }
-      socket.onclose = (event) => {
+        else onTickRef.current(message)
+      })
+      socket.addEventListener('close', (event) => {
         if (closed) return
         const full = event.code === 1013
         setConnected(false)
         setBusy(full)
         retry = window.setTimeout(connect, full ? 10_000 : 1000)
-      }
+      })
     }
     connect()
     return () => {
@@ -163,8 +165,11 @@ export function useLive() {
     }
   }, [])
 
-  return { world, connected, busy, onTick }
+  return { world, connected, busy, onTickRef }
 }
+
+/** Calls the API, shows any problem, and says whether it worked. */
+export type Run = (...args: Parameters<typeof send>) => Promise<boolean>
 
 export async function send(method: 'POST' | 'DELETE', path: string, body?: unknown) {
   let response: Response

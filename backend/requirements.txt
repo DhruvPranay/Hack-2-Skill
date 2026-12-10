@@ -1,7 +1,7 @@
-anthropic>=2.19,<3
-fastapi
-httpx2
-uvicorn[standard]
-networkx
-shapely
-numpy
+anthropic==2.19.0
+fastapi==0.166.0
+httpx2==2.18.1
+uvicorn[standard]==0.56.0
+networkx==3.7
+shapely==2.2.0
+numpy==2.5.5

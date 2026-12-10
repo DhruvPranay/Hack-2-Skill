@@ -68,6 +68,25 @@ class CannotRead(Exception):
     """Claude gave no usable report. The text is shown to the operator."""
 
 
+# The first match wins, so the general errors come last.
+REASONS = [
+    ((anthropic.AuthenticationError, anthropic.PermissionDeniedError), "Claude isn't set up here."),
+    (anthropic.CredentialsError, "Claude isn't set up here."),
+    (anthropic.PaymentRequiredError, "The Claude account is out of credit."),
+    (anthropic.RateLimitError, "Claude is handling too many requests right now."),
+    (anthropic.APIConnectionError, "Claude can't be reached. Check the internet connection."),
+    (anthropic.APIStatusError, "Claude returned an error."),
+]
+
+
+def explain(error: Exception) -> str | None:
+    """A plain reason to show the operator, or None for a bug of our own."""
+    # With no credentials at all, the SDK raises a plain TypeError.
+    if isinstance(error, TypeError):
+        return "Claude isn't set up here." if "authentication method" in str(error) else None
+    return next((reason for kinds, reason in REASONS if isinstance(error, kinds)), None)
+
+
 class SosReader:
     def __init__(self, client: AsyncAnthropic | None = None):
         self._client = client
@@ -98,28 +117,14 @@ class SosReader:
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
             )
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
-            log.warning("Claude sign-in rejected: %s", error)
-            raise CannotRead("Claude isn't set up here.") from error
-        except anthropic.PaymentRequiredError as error:
-            log.warning("Claude billing: %s", error)
-            raise CannotRead("The Claude account is out of credit.") from error
-        except anthropic.RateLimitError as error:
-            raise CannotRead("Claude is handling too many requests right now.") from error
-        except anthropic.APIConnectionError as error:
-            raise CannotRead("Claude can't be reached. Check the internet connection.") from error
-        except anthropic.APIStatusError as error:
-            log.warning("Claude error %s: %s", error.status_code, error)
-            raise CannotRead("Claude returned an error.") from error
         except ValidationError as error:
             raise CannotRead("Claude's answer was incomplete.") from error
-        except (anthropic.CredentialsError, TypeError) as error:
-            # With no credentials at all, the SDK raises a plain TypeError.
-            if isinstance(error, TypeError) and "authentication method" not in str(error):
+        except (anthropic.AnthropicError, TypeError) as error:
+            reason = explain(error)
+            if reason is None:
                 raise
-            log.warning("Claude not set up: %s", error)
-            raise CannotRead("Claude isn't set up here.") from error
-
+            log.warning("Claude could not read an SOS: %s", error)
+            raise CannotRead(reason) from error
         if response.stop_reason == "refusal" or response.parsed_output is None:
             raise CannotRead("Claude didn't return a report for this message.")
         return response.parsed_output

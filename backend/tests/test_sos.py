@@ -3,18 +3,13 @@ and do not show how well Claude reads a message."""
 
 import asyncio
 import json
-import sys
-from pathlib import Path
 
 import httpx2
 import pytest
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
+from test_relief import delivering, flood_at, run, team  # noqa: F401
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from app.sos import CannotRead, SosReader, SosReport  # noqa: E402
-from test_relief import delivering, flood_at, run, team  # noqa: E402, F401
+from app.sos import CannotRead, SosReader, SosReport
 
 GOOD = {
     "asks_for_help": True, "language": "Tamil", "place_mentioned": "Velachery",

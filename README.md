@@ -92,10 +92,16 @@ real safeguard.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest backend\tests
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check backend
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run lint
 ```
 
-They run on the real road data. One test throws random floods at the map and
+GitHub runs all of these on every push, scans the packages for known
+vulnerabilities, and builds and starts the container.
+
+The server tests run on the real road data. One test throws random floods at the map and
 checks that no truck ever drives into water and no stock goes missing.
 
 ## What is real and what is simulated
@@ -115,18 +121,33 @@ Place names are real localities, but the shelters and depots are invented.
 |---|---|
 | `backend/app/roads.py` | Road network, closing flooded roads, route search |
 | `backend/app/trucks.py` | Driving, including turning back mid-road |
-| `backend/app/agents.py` | Sentinel, Needs, Supply, Route, Coordinator |
+| `backend/app/agents/` | Sentinel, Needs, Supply, Route and Coordinator, one file each |
 | `backend/app/world.py` | Shared state and what the browser sees |
 | `backend/app/scenario.py` | Places, stock, people and preset floods |
-| `backend/app/main.py` | API, live updates and one simulation per visitor |
+| `backend/app/main.py` | API and live updates |
+| `backend/app/rooms.py` | One simulation per visitor, and the limits on each |
+| `backend/app/protection.py` | Browser protections and request limits |
 | `frontend/src/ReliefMap.tsx` | Map and flood drawing |
-| `frontend/src/App.tsx` | Side panel |
+| `frontend/src/App.tsx` | Page layout, with each panel in its own file |
 | `backend/app/sos.py` | Reading SOS messages with Claude |
 | `backend/app/weather.py` | Live rain and the storm replay |
 | `frontend/src/WeatherCard.tsx` | Weather card |
 | `backend/app/compare.py` | The storm under three ways of working |
 | `frontend/src/Comparison.tsx` | The **Compare plans** window |
 | `frontend/src/SosInbox.tsx` | SOS inbox and the form for unclear messages |
+
+## Accessibility
+
+- Everything works from the keyboard. Places can be flooded from a list, so nobody
+  has to draw with a mouse.
+- **Shelter supplies** gives the map's figures as a table.
+- Screen readers hear alerts and questions, not every delivery. Messages are marked
+  with their language, so they are read in the right voice.
+- After a decision, keyboard focus moves to the next one instead of getting lost.
+- Moving things can be paused, and animations respect the reduced motion setting.
+
+The website tests run the axe checker on the busiest screens. Security is covered in
+[SECURITY.md](SECURITY.md).
 
 ## How weather is used
 

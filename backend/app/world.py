@@ -184,6 +184,7 @@ class World:
             "paused": self.paused,
             "bounds": self.roads.bounds,
             "units": scenario.UNIT,
+            "places": [{"id": area_id, "name": name} for area_id, name, *_ in scenario.WATCH_AREAS],
             "suppliers": [
                 {"id": s.id, "name": s.name, "at": [s.lon, s.lat],
                  "stock": {k: round(v) for k, v in s.stock.items()}}

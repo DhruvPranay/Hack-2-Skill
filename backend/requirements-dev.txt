@@ -1,5 +1,7 @@
 -r requirements.txt
 # Only needed to rebuild backend/data from OpenStreetMap, and to run tests.
-osmnx
-pytest
-httpx
+osmnx==2.2.0
+pytest==9.2.0
+httpx==0.29.0
+pip-audit==2.10.1
+ruff==0.17.7

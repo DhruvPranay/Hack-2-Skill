@@ -5,236 +5,93 @@ Run from the backend folder:  uvicorn app.main:app --port 8000
 
 import asyncio
 import contextlib
-import logging
 import mimetypes
-import os
-import time
 from pathlib import Path
 from typing import Annotated, Literal
 
-import httpx2
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
-from shapely import make_valid
-from shapely.geometry import MultiPolygon, Polygon
+from pydantic import BaseModel, Field, ValidationError
 
 from . import scenario
-from .agents import ReliefTeam
-from .roads import RoadNetwork
-from .sos import CannotRead, SosReader
-from .weather import Reading, Storm, WeatherError, fetch_live
-from .world import MINUTES_PER_SECOND, Sos, World
+from .protection import Protection, same_site
+from .rooms import DATA, Hub, NotAllowed, Room, TooSmall
+from .world import Sos
 
 # Windows can report script files as plain text, which browsers refuse to run.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
-log = logging.getLogger("relief")
-BACKEND = Path(__file__).resolve().parents[1]
-DATA = BACKEND / "data"
-DIST = BACKEND.parent / "frontend" / "dist"
-
-TICK_SECONDS = 0.1
-MAX_STEP_SECONDS = 1  # a slow server catches up in steps no longer than this
-MIN_FLOOD_M2 = 5_000
-WEATHER_SECONDS = 600
-WEATHER_RETRY_SECONDS = 60
-# Limits that keep a small public server standing.
-MAX_ROOMS = int(os.environ.get("MAX_ROOMS", "20"))
-ROOM_IDLE_SECONDS = 600  # come back within this time and carry on where you were
-MAX_FLOODS = 20
-MAX_OPEN_SOS = 20
-
-
-class Room:
-    """One visitor's simulation. Nobody else's clicks can change it."""
-
-    def __init__(self, hub: "Hub"):
-        self.hub = hub
-        self.roads = hub.roads.fork()
-        self.clients: set[WebSocket] = set()
-        self.left_at = time.monotonic()  # when the last browser went away
-        self.reset()
-        self.task = asyncio.create_task(self.run())
-
-    def reset(self) -> None:
-        self.roads.set_floods([])
-        self.world = World(self.roads)
-        self.team = ReliefTeam(self.world)
-        name, ring = scenario.OPENING_FLOOD
-        self.team.add_flood(ring, self.polygon(ring), name)
-        self.live_rain()
-
-    # -- weather -----------------------------------------------------------
-
-    def live_rain(self) -> None:
-        """Show the latest live reading. A replay carries on undisturbed."""
-        if self.team.storm:
-            return
-        if self.hub.live:
-            self.team.rain(self.hub.live)
-        if self.hub.live_failed:
-            self.team.rain_unavailable()
-
-    def play_storm(self, on: bool) -> None:
-        if on:
-            self.team.play_storm(self.hub.storm)
-        elif self.team.storm:
-            self.team.play_storm(None)
-            self.live_rain()
-
-    # -- floods ------------------------------------------------------------
-
-    def polygon(self, ring: list[list[float]]) -> Polygon:
-        """Hand-drawn loops can cross themselves; keep the largest clean piece."""
-        shape = make_valid(Polygon([self.roads.to_xy(lon, lat) for lon, lat in ring]))
-        parts = [g for g in getattr(shape, "geoms", [shape]) if isinstance(g, (Polygon, MultiPolygon))]
-        flat = [p for g in parts for p in getattr(g, "geoms", [g])]
-        area = max(flat, key=lambda p: p.area, default=Polygon())
-        if area.area < MIN_FLOOD_M2:
-            raise ValueError("That flood zone is too small. Draw a larger loop.")
-        return area
-
-    def check_flood_limit(self) -> None:
-        if len(self.world.floods) >= MAX_FLOODS:
-            raise HTTPException(409, "That's the most floods the map can hold. Clear one first.")
-
-    # -- SOS messages ------------------------------------------------------
-
-    def receive_sos(self, text: str) -> Sos:
-        """File the message at once; Claude reads it while the trucks keep moving."""
-        if sum(s.status in ("reading", "review") for s in self.world.sos.values()) >= MAX_OPEN_SOS:
-            raise HTTPException(409, "Deal with the waiting messages first.")
-        sos = self.team.needs.receive(self.world, text)
-        job = asyncio.create_task(self._read_sos(self.team, sos))
-        self.hub.jobs.add(job)
-        job.add_done_callback(self.hub.jobs.discard)
-        return sos
-
-    async def _read_sos(self, team: ReliefTeam, sos: Sos) -> None:
-        # `team` is kept so a reply that lands after Restart can't touch the new run.
-        try:
-            team.sos_understood(sos, await self.hub.reader.read(sos.text))
-        except CannotRead as error:
-            team.needs.cannot_read(team.world, sos, str(error))
-        except Exception:
-            # Whatever went wrong, a person must still see the message.
-            log.exception("reading an SOS failed")
-            team.needs.cannot_read(team.world, sos, "Something went wrong while reading this.")
-
-    # -- running -----------------------------------------------------------
-
-    async def send_all(self, message: dict) -> None:
-        for client in list(self.clients):
-            try:
-                await asyncio.wait_for(client.send_json(message), timeout=2)
-            except Exception:
-                self.clients.discard(client)
-                self.left_at = time.monotonic()
-
-    async def run(self) -> None:
-        """Advance by the time that really passed. Holds still while nobody watches."""
-        sent_version, sent_at, last = None, 0.0, time.monotonic()
-        while True:
-            started = time.monotonic()
-            passed, last = min(started - last, MAX_STEP_SECONDS), started
-            if self.clients:
-                try:
-                    if not self.world.paused:
-                        self.team.advance(passed * MINUTES_PER_SECOND * self.world.speed)
-                    key = (id(self.world), self.world.version)
-                    if key != sent_version or started - sent_at >= 1:
-                        sent_version, sent_at = key, started
-                        await self.send_all(self.world.state_view())
-                    else:
-                        await self.send_all(self.world.tick_view())
-                except Exception:
-                    log.exception("simulation step failed")
-            await asyncio.sleep(max(0.01, TICK_SECONDS - (time.monotonic() - started)))
-
-
-class Hub:
-    """What every room shares: the roads, the weather and the link to Claude."""
-
-    def __init__(self):
-        self.roads = RoadNetwork(DATA / "roads.json")
-        self.storm = Storm(DATA / "storm.json")
-        self.reader = SosReader()
-        self.live: Reading | None = None
-        self.live_failed = False
-        self.jobs: set[asyncio.Task] = set()
-        self.rooms: dict[str, Room] = {}
-
-    def open_room(self, room_id: str) -> Room | None:
-        """The visitor's room, made if needed. None when the server is full."""
-        self.close_rooms(ROOM_IDLE_SECONDS)
-        if room_id not in self.rooms:
-            if len(self.rooms) >= MAX_ROOMS:
-                self.close_rooms(0)
-            if len(self.rooms) >= MAX_ROOMS:
-                return None
-            self.rooms[room_id] = Room(self)
-        return self.rooms[room_id]
-
-    def close_rooms(self, idle_seconds: float) -> None:
-        now = time.monotonic()
-        for room_id, room in list(self.rooms.items()):
-            if not room.clients and now - room.left_at >= idle_seconds:
-                room.task.cancel()
-                del self.rooms[room_id]
-
-    async def watch_weather(self) -> None:
-        """Fetch live rain every ten minutes."""
-        async with httpx2.AsyncClient() as client:
-            while True:
-                wait = WEATHER_SECONDS
-                try:
-                    self.live, self.live_failed = await fetch_live(client), False
-                except WeatherError as error:
-                    log.warning("live weather failed: %s", error)
-                    self.live_failed, wait = True, WEATHER_RETRY_SECONDS
-                for room in list(self.rooms.values()):
-                    try:
-                        room.live_rain()
-                    except Exception:
-                        log.exception("weather update failed")
-                await asyncio.sleep(wait)
-
-
-hub: Hub
+DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+HELLO_SECONDS = 10  # a new connection must say which room it wants within this time
+BUSY, REFUSED = 1013, 1008  # WebSocket close codes
 
 
 @contextlib.asynccontextmanager
-async def lifespan(_app: FastAPI):
-    global hub
-    hub = Hub()
-    task = asyncio.create_task(hub.watch_weather())
+async def lifespan(app: FastAPI):
+    hub = app.state.hub = Hub()
+    weather = asyncio.create_task(hub.watch_weather())
     yield
-    task.cancel()
+    weather.cancel()
     for room in hub.rooms.values():
         room.task.cancel()
 
 
-app = FastAPI(title="Relief control room", lifespan=lifespan)
+app = FastAPI(
+    title="Relief control room", lifespan=lifespan,
+    docs_url=None, redoc_url=None, openapi_url=None,
+)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+app.add_middleware(Protection)
 
 
-def find_room(x_room: Annotated[str, Header()]) -> Room:
-    room = hub.rooms.get(x_room)
+@app.exception_handler(NotAllowed)
+async def not_allowed(_request: Request, error: NotAllowed) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 409)
+
+
+@app.exception_handler(RequestValidationError)
+async def not_valid(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    """Never repeat what was sent: it may be huge, or not even valid JSON."""
+    return JSONResponse({"detail": "Some of that isn't filled in correctly. Check it and try again."}, 422)
+
+
+def find_room(request: Request, x_room: Annotated[str, Header(max_length=64)]) -> Room:
+    room = request.app.state.hub.rooms.get(x_room)
     if room is None:
         raise HTTPException(409, "Still connecting. Try again in a moment.")
+    if not room.spend_action():
+        raise HTTPException(429, "Too many changes at once. Wait a moment and try again.")
     return room
 
 
 MyRoom = Annotated[Room, Depends(find_room)]
 
 
+# -- what the browser sends ------------------------------------------------
+
+# Generous bounds around Chennai. They also turn away NaN and infinity.
+Lon = Annotated[float, Field(ge=79.5, le=81)]
+Lat = Annotated[float, Field(ge=12.5, le=13.5)]
+
+
+class HelloIn(BaseModel):
+    room: str = Field(pattern=r"^[\w-]{8,64}$")
+
+
 class FloodIn(BaseModel):
-    ring: list[tuple[float, float]] = Field(min_length=3, max_length=1000)
-    name: str | None = Field(default=None, max_length=60)
+    ring: list[tuple[Lon, Lat]] = Field(min_length=3, max_length=1000)
 
 
 class DecisionIn(BaseModel):
@@ -248,7 +105,7 @@ class SosIn(BaseModel):
 class SosReviewIn(BaseModel):
     shelter: str
     people: int = Field(ge=1, le=20_000)
-    items: list[Literal["water", "food", "medicine"]] = Field(min_length=1)
+    items: list[Literal["water", "food", "medicine"]] = Field(min_length=1, max_length=3)
     critical: bool = False
 
 
@@ -261,9 +118,13 @@ class ControlIn(BaseModel):
     speed: Literal[1, 2, 4] | None = None
 
 
+# -- fixed data ------------------------------------------------------------
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
 
 @app.get("/api/basemap")
 def basemap():
@@ -275,26 +136,32 @@ def comparison():
     return FileResponse(DATA / "comparison.json", media_type="application/json")
 
 
+# -- floods ----------------------------------------------------------------
+
+
 @app.post("/api/floods", status_code=201)
 async def add_flood(body: FloodIn, room: MyRoom):
     room.check_flood_limit()
-    ring = [list(p) for p in body.ring]
     try:
-        area = room.polygon(ring)
-    except ValueError as error:
-        raise HTTPException(422, str(error))
+        area = room.polygon([list(p) for p in body.ring])
+    except TooSmall as error:
+        raise HTTPException(422, str(error)) from error
     # Show exactly the shape the agents are using, not the raw scribble.
     clean = [room.roads.to_lonlat(x, y) for x, y in area.exterior.coords]
-    flood = room.team.add_flood(clean, area, body.name)
+    flood = room.team.add_flood(clean, area)
     return {"id": flood.id, "roadsBlocked": flood.roads_blocked}
 
 
-@app.post("/api/floods/adyar", status_code=201)
-async def add_adyar(room: MyRoom):
-    name, ring = scenario.ADYAR_FLOOD
-    room.check_flood_limit()
+@app.post("/api/floods/places/{place_id}", status_code=201)
+async def flood_place(place_id: str, room: MyRoom):
+    """Flood a known low-lying area, without having to draw it."""
+    place = next((p for p in scenario.WATCH_AREAS if p[0] == place_id), None)
+    if place is None:
+        raise HTTPException(404, "That place isn't on the list.")
+    _, name, _, ring = place
     if any(f.name == name for f in room.world.floods.values()):
-        raise HTTPException(409, "The Adyar flood is already on the map.")
+        raise HTTPException(409, f"{name} is already flooded.")
+    room.check_flood_limit()
     flood = room.team.add_flood(ring, room.polygon(ring), name)
     return {"id": flood.id, "roadsBlocked": flood.roads_blocked}
 
@@ -305,6 +172,9 @@ async def clear_flood(flood_id: str, room: MyRoom):
     if flood is None:
         raise HTTPException(404, "That flood zone has already cleared.")
     room.team.clear_flood(flood)
+
+
+# -- decisions and SOS messages --------------------------------------------
 
 
 @app.post("/api/approvals/{approval_id}", status_code=204)
@@ -343,6 +213,9 @@ async def dismiss_sos(sos_id: str, room: MyRoom):
     room.team.sos_dismissed(sos_to_review(room, sos_id))
 
 
+# -- running the simulation ------------------------------------------------
+
+
 @app.post("/api/control", status_code=204)
 async def control(body: ControlIn, room: MyRoom):
     if body.paused is not None:
@@ -363,22 +236,34 @@ async def reset(room: MyRoom):
 
 
 @app.websocket("/ws")
-async def watch(socket: WebSocket, room: Annotated[str, Query(pattern=r"^[\w-]{8,64}$")]):
+async def watch(socket: WebSocket):
+    """Live updates. The first message names the room, so it stays out of server logs."""
     await socket.accept()
-    mine = hub.open_room(room)
-    if mine is None:
-        await socket.close(1013, "busy")
+    if not same_site(socket.headers):
+        await socket.close(REFUSED, "other site")
         return
-    mine.clients.add(socket)
     try:
-        await socket.send_json(mine.world.state_view())
-        while True:
-            await socket.receive_text()
+        hello = HelloIn.model_validate_json(
+            await asyncio.wait_for(socket.receive_text(), HELLO_SECONDS)
+        )
+    except (ValidationError, TimeoutError):
+        await socket.close(REFUSED, "no room named")
+        return
     except WebSocketDisconnect:
-        pass
-    finally:
-        mine.clients.discard(socket)
-        mine.left_at = time.monotonic()
+        return
+
+    room = socket.app.state.hub.open_room(hello.room)
+    if room is None or not room.join(socket):
+        await socket.close(BUSY, "busy")
+        return
+    with contextlib.suppress(WebSocketDisconnect):
+        try:
+            await socket.send_json(room.world.state_view())
+            while True:
+                await socket.receive_text()
+        finally:
+            room.leave(socket)
+
 
 if DIST.exists():
     app.mount("/", StaticFiles(directory=DIST, html=True), name="site")

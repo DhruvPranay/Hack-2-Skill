@@ -47,10 +47,7 @@ def build_roads():
     edges = []
     for u, v, d in graph.edges(data=True):
         kind = first(d["highway"]).replace("_link", "")
-        if "geometry" in d:
-            coords = rounded(d["geometry"].coords)
-        else:
-            coords = [nodes[index[u]], nodes[index[v]]]
+        coords = rounded(d["geometry"].coords) if "geometry" in d else [nodes[index[u]], nodes[index[v]]]
         edges.append(
             {
                 "u": index[u],

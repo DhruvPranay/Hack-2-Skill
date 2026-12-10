@@ -57,7 +57,7 @@ class PlannedRoute(Route):
 
     def _reroute(self, world: World, truck: Truck) -> None:
         if truck.order_id and not self.flexible:
-            self.team.coordinator._release_truck(world, world.orders[truck.order_id])
+            self.team.coordinator.release_truck(world, world.orders[truck.order_id])
         else:
             super()._reroute(world, truck)
 

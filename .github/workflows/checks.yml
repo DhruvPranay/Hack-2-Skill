@@ -1,0 +1,53 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - run: ruff check backend
+      - run: pytest -q
+      - run: pip-audit -r backend/requirements.txt
+
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t relief .
+      - name: Start it the way Render does
+        run: |
+          docker run -d --name relief -e PORT=10000 -p 10000:10000 relief
+          curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:10000/api/health
+          curl --fail --silent http://localhost:10000/ | grep -q 'id="root"'
+      - name: Show what went wrong
+        if: failure()
+        run: docker logs relief

@@ -5,6 +5,7 @@ rule-based or LLM, is allowed to invent one.
 """
 
 import copy
+import itertools
 import json
 import math
 from dataclasses import dataclass
@@ -45,7 +46,7 @@ class RoadNetwork:
     def __init__(self, path: Path):
         raw = json.loads(path.read_text("utf-8"))
         self.bounds = raw["bounds"]
-        west, south, east, north = self.bounds
+        west, south, _east, north = self.bounds
         self._lon0, self._lat0 = west, south
         self._kx = 111_320 * math.cos(math.radians((south + north) / 2))
         self._ky = 110_574
@@ -133,7 +134,7 @@ class RoadNetwork:
             return None
         return [
             self._best(self.graph[u][v]["options"])[1]
-            for u, v in zip(nodes, nodes[1:])
+            for u, v in itertools.pairwise(nodes)
         ]
 
 
