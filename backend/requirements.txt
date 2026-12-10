@@ -1,0 +1,7 @@
+anthropic>=2.19,<3
+fastapi
+httpx2
+uvicorn[standard]
+networkx
+shapely
+numpy

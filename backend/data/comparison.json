@@ -1,0 +1,352 @@
+{
+ "storm": "Cyclone Michaung",
+ "runs": 12,
+ "people": 3390,
+ "plans": {
+  "fixed": {
+   "peopleOut": 880,
+   "wait": 86,
+   "strandedRuns": 7,
+   "runs": {
+    "-6": {
+     "deliveries": 189,
+     "undelivered": 9,
+     "wait": 85,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22581,
+     "stranded": 1
+    },
+    "-5": {
+     "deliveries": 188,
+     "undelivered": 6,
+     "wait": 86,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22972,
+     "stranded": 1
+    },
+    "-4": {
+     "deliveries": 186,
+     "undelivered": 7,
+     "wait": 80,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22092,
+     "stranded": 0
+    },
+    "-3": {
+     "deliveries": 182,
+     "undelivered": 8,
+     "wait": 79,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 21212,
+     "stranded": 0
+    },
+    "-2": {
+     "deliveries": 178,
+     "undelivered": 8,
+     "wait": 78,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 20332,
+     "stranded": 0
+    },
+    "-1": {
+     "deliveries": 171,
+     "undelivered": 7,
+     "wait": 86,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22881,
+     "stranded": 1
+    },
+    "0": {
+     "deliveries": 165,
+     "undelivered": 6,
+     "wait": 92,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22972,
+     "stranded": 1
+    },
+    "1": {
+     "deliveries": 162,
+     "undelivered": 6,
+     "wait": 92,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22092,
+     "stranded": 1
+    },
+    "2": {
+     "deliveries": 161,
+     "undelivered": 5,
+     "wait": 86,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 21212,
+     "stranded": 0
+    },
+    "3": {
+     "deliveries": 155,
+     "undelivered": 7,
+     "wait": 92,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 21795,
+     "stranded": 1
+    },
+    "4": {
+     "deliveries": 149,
+     "undelivered": 8,
+     "wait": 86,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 20915,
+     "stranded": 0
+    },
+    "5": {
+     "deliveries": 144,
+     "undelivered": 8,
+     "wait": 90,
+     "peopleOut": 880,
+     "sheltersOut": 2,
+     "personHoursOut": 22335,
+     "stranded": 1
+    }
+   }
+  },
+  "own_way": {
+   "peopleOut": 0,
+   "wait": 56,
+   "strandedRuns": 7,
+   "runs": {
+    "-6": {
+     "deliveries": 211,
+     "undelivered": 12,
+     "wait": 59,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "-5": {
+     "deliveries": 212,
+     "undelivered": 9,
+     "wait": 73,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "-4": {
+     "deliveries": 215,
+     "undelivered": 3,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-3": {
+     "deliveries": 213,
+     "undelivered": 2,
+     "wait": 43,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-2": {
+     "deliveries": 205,
+     "undelivered": 5,
+     "wait": 43,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-1": {
+     "deliveries": 197,
+     "undelivered": 6,
+     "wait": 59,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "0": {
+     "deliveries": 191,
+     "undelivered": 7,
+     "wait": 73,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "1": {
+     "deliveries": 186,
+     "undelivered": 8,
+     "wait": 83,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "2": {
+     "deliveries": 189,
+     "undelivered": 2,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "3": {
+     "deliveries": 178,
+     "undelivered": 8,
+     "wait": 81,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    },
+    "4": {
+     "deliveries": 178,
+     "undelivered": 4,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "5": {
+     "deliveries": 173,
+     "undelivered": 5,
+     "wait": 52,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    }
+   }
+  },
+  "agents": {
+   "peopleOut": 0,
+   "wait": 44,
+   "strandedRuns": 1,
+   "runs": {
+    "-6": {
+     "deliveries": 217,
+     "undelivered": 7,
+     "wait": 47,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-5": {
+     "deliveries": 214,
+     "undelivered": 8,
+     "wait": 45,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-4": {
+     "deliveries": 213,
+     "undelivered": 5,
+     "wait": 46,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-3": {
+     "deliveries": 210,
+     "undelivered": 5,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-2": {
+     "deliveries": 205,
+     "undelivered": 5,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "-1": {
+     "deliveries": 201,
+     "undelivered": 3,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "0": {
+     "deliveries": 195,
+     "undelivered": 4,
+     "wait": 43,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "1": {
+     "deliveries": 191,
+     "undelivered": 4,
+     "wait": 45,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "2": {
+     "deliveries": 188,
+     "undelivered": 3,
+     "wait": 43,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "3": {
+     "deliveries": 184,
+     "undelivered": 3,
+     "wait": 42,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "4": {
+     "deliveries": 178,
+     "undelivered": 4,
+     "wait": 44,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 0
+    },
+    "5": {
+     "deliveries": 169,
+     "undelivered": 8,
+     "wait": 71,
+     "peopleOut": 0,
+     "sheltersOut": 0,
+     "personHoursOut": 0,
+     "stranded": 1
+    }
+   }
+  }
+ }
+}

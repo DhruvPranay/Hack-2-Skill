@@ -1,0 +1,17 @@
+# Installed or built on each computer
+.venv/
+node_modules/
+frontend/dist/
+__pycache__/
+.pytest_cache/
+backend/.osm_cache/
+
+# Keys and personal settings
+.env
+.env.*
+.claude/
+
+# Windows and macOS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

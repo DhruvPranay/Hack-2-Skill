@@ -1,0 +1,5 @@
+-r requirements.txt
+# Only needed to rebuild backend/data from OpenStreetMap, and to run tests.
+osmnx
+pytest
+httpx
