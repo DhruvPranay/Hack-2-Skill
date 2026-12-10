@@ -9,7 +9,7 @@ const SPEEDS = [1, 2, 4]
 const ITEM = { water: 'water', food: 'food', medicine: 'medicine' }
 
 export function App() {
-  const { world, connected, onTick } = useLive()
+  const { world, connected, busy, onTick } = useLive()
   const [drawing, setDrawing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [inbox, setInbox] = useState(() => window.innerWidth >= 1200 || window.innerWidth <= 820)
@@ -93,7 +93,11 @@ export function App() {
             <div role="status" className="notices">
               {drawing && <p className="notice">Press and drag a loop around the flooded area</p>}
               {notice && <p className="notice">{notice}</p>}
-              {!connected && <p className="notice">Connecting to the server…</p>}
+              {!connected && (
+                <p className="notice">
+                  {busy ? 'The demo is full right now. Trying again shortly.' : 'Connecting to the server…'}
+                </p>
+              )}
             </div>
           </div>
         </div>

@@ -64,7 +64,7 @@ def test_request_shape_and_reply():
     assert "தண்ணி இல்ல" in seen["messages"][0]["content"]
 
 
-@pytest.mark.parametrize("status,phrase", [(401, "signed in"), (429, "too many"), (500, "error")])
+@pytest.mark.parametrize("status,phrase", [(401, "set up"), (429, "too many"), (500, "error")])
 def test_api_errors_become_plain_messages(status, phrase):
     body = {"type": "error", "error": {"type": "api_error", "message": "no"}}
     with pytest.raises(CannotRead, match=phrase):
@@ -79,6 +79,17 @@ def test_no_internet():
         asyncio.run(reader(handler).read("help"))
 
 
+def test_daily_limit_stops_calls(monkeypatch):
+    monkeypatch.setattr("app.sos.DAILY_LIMIT", 2)
+    calls = []
+    claude = reader(lambda r: calls.append(r) or reply(json.dumps(GOOD)))
+    for _ in range(2):
+        asyncio.run(claude.read("help"))
+    with pytest.raises(CannotRead, match="today"):
+        asyncio.run(claude.read("help"))
+    assert len(calls) == 2
+
+
 def test_refusal_and_half_answer():
     for answer in (reply("", "refusal"), reply('{"asks_for_help": tr', "max_tokens")):
         with pytest.raises(CannotRead):
@@ -89,7 +100,7 @@ def test_not_signed_in(monkeypatch, tmp_path):
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path))
-    with pytest.raises(CannotRead, match="signed in"):
+    with pytest.raises(CannotRead, match="set up"):
         asyncio.run(SosReader().read("help"))
 
 

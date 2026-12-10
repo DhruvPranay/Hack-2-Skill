@@ -63,6 +63,31 @@ Without either, SOS messages still arrive, and a person fills in the details by 
 While changing the frontend, leave the server running and use
 `npm.cmd --prefix frontend run dev` (`npm` on a Mac), then open http://localhost:5173.
 
+## Put it online
+
+`render.yaml` and `Dockerfile` set the app up on [Render](https://render.com), which
+has a free plan.
+
+1. Push this project to GitHub.
+2. Sign in to Render with GitHub and choose **New > Blueprint**.
+3. Pick this repository, then **Apply**. The first build takes several minutes.
+4. To let Claude read SOS messages, open the service's **Environment** page and add
+   `ANTHROPIC_API_KEY`. Set a spending limit on that key's workspace first.
+
+On the free plan the app goes to sleep after 15 minutes without visitors, and takes
+a minute or two to wake. Open the link before you present.
+
+Each browser gets its own simulation, so visitors can't disturb each other. It waits
+while nobody is watching, and is forgotten 10 minutes after the last tab closes.
+
+| Setting | What it limits | Default |
+|---|---|---|
+| `MAX_ROOMS` | Visitors at once | 20, or 8 in `render.yaml` |
+| `SOS_DAILY_LIMIT` | Messages Claude reads per day, for all visitors together | 100 |
+
+The daily count starts again if the server restarts, so the spending limit is the
+real safeguard.
+
 ## Tests
 
 ```powershell
@@ -93,7 +118,7 @@ Place names are real localities, but the shelters and depots are invented.
 | `backend/app/agents.py` | Sentinel, Needs, Supply, Route, Coordinator |
 | `backend/app/world.py` | Shared state and what the browser sees |
 | `backend/app/scenario.py` | Places, stock, people and preset floods |
-| `backend/app/main.py` | API and live updates |
+| `backend/app/main.py` | API, live updates and one simulation per visitor |
 | `frontend/src/ReliefMap.tsx` | Map and flood drawing |
 | `frontend/src/App.tsx` | Side panel |
 | `backend/app/sos.py` | Reading SOS messages with Claude |

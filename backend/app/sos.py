@@ -6,6 +6,8 @@ and routes are worked out afterwards by ordinary code.
 """
 
 import logging
+import os
+import time
 from typing import Literal
 
 import anthropic
@@ -17,6 +19,9 @@ from . import scenario
 log = logging.getLogger("relief.sos")
 
 MODEL = "claude-opus-5-5"
+
+# Every message costs money, and a public page lets anyone send one.
+DAILY_LIMIT = int(os.environ.get("SOS_DAILY_LIMIT", "100"))
 
 # The answer must be one of our shelters, so Claude cannot invent a place.
 ShelterId = Literal[tuple(s[0] for s in scenario.SHELTERS)]
@@ -66,8 +71,18 @@ class CannotRead(Exception):
 class SosReader:
     def __init__(self, client: AsyncAnthropic | None = None):
         self._client = client
+        self._day, self._used = 0, 0
+
+    def _count(self) -> None:
+        today = int(time.time() // 86_400)
+        if today != self._day:
+            self._day, self._used = today, 0
+        if self._used >= DAILY_LIMIT:
+            raise CannotRead("Claude has read all the messages it may today.")
+        self._used += 1
 
     async def read(self, text: str) -> SosReport:
+        self._count()
         try:
             if self._client is None:
                 # Uses your `ant auth login` sign-in or ANTHROPIC_API_KEY.
@@ -85,7 +100,7 @@ class SosReader:
             )
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
             log.warning("Claude sign-in rejected: %s", error)
-            raise CannotRead("Claude isn't signed in on this computer.") from error
+            raise CannotRead("Claude isn't set up here.") from error
         except anthropic.PaymentRequiredError as error:
             log.warning("Claude billing: %s", error)
             raise CannotRead("The Claude account is out of credit.") from error
@@ -103,7 +118,7 @@ class SosReader:
             if isinstance(error, TypeError) and "authentication method" not in str(error):
                 raise
             log.warning("Claude not set up: %s", error)
-            raise CannotRead("Claude isn't signed in on this computer.") from error
+            raise CannotRead("Claude isn't set up here.") from error
 
         if response.stop_reason == "refusal" or response.parsed_output is None:
             raise CannotRead("Claude didn't return a report for this message.")

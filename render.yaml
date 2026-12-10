@@ -1,0 +1,13 @@
+# Render reads this file to set up the app. See "Put it online" in README.md.
+services:
+  - type: web
+    name: chennai-flood-relief
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: MAX_ROOMS  # visitors at once; the free plan slows down past about five
+        value: "8"
+      - key: SOS_DAILY_LIMIT  # messages Claude may read per day
+        value: "100"

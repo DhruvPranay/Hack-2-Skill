@@ -114,6 +114,15 @@ export interface Tick {
   trucks: Record<string, { at: LonLat; left: number }>
 }
 
+/** Names this browser's own simulation, so a reload comes back to it. */
+const ROOM = (() => {
+  const saved = localStorage.getItem('room')
+  if (saved) return saved
+  const id = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  localStorage.setItem('room', id)
+  return id
+})()
+
 /**
  * Keeps a live copy of the simulation. Full state goes through React; the
  * ten-per-second truck positions go straight to the map through `onTick`.
@@ -121,6 +130,7 @@ export interface Tick {
 export function useLive() {
   const [world, setWorld] = useState<World | null>(null)
   const [connected, setConnected] = useState(false)
+  const [busy, setBusy] = useState(false)
   const onTick = useRef<(tick: Tick) => void>(() => {})
 
   useEffect(() => {
@@ -130,17 +140,19 @@ export function useLive() {
 
     const connect = () => {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-      socket = new WebSocket(`${scheme}://${location.host}/ws`)
-      socket.onopen = () => setConnected(true)
+      socket = new WebSocket(`${scheme}://${location.host}/ws?room=${ROOM}`)
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data)
+        setConnected(true)
         if (message.type === 'state') setWorld(message)
         else onTick.current(message)
       }
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (closed) return
+        const full = event.code === 1013
         setConnected(false)
-        retry = window.setTimeout(connect, 1000)
+        setBusy(full)
+        retry = window.setTimeout(connect, full ? 10_000 : 1000)
       }
     }
     connect()
@@ -151,7 +163,7 @@ export function useLive() {
     }
   }, [])
 
-  return { world, connected, onTick }
+  return { world, connected, busy, onTick }
 }
 
 export async function send(method: 'POST' | 'DELETE', path: string, body?: unknown) {
@@ -159,7 +171,7 @@ export async function send(method: 'POST' | 'DELETE', path: string, body?: unkno
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { 'X-Room': ROOM, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
