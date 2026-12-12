@@ -265,7 +265,7 @@ h1 { font: 700 22px/1.15 var(--condensed); }
 
 @media (prefers-reduced-motion: no-preference) {
   .feed li, .decision { animation: arrive 0.35s ease-out; }
-  @keyframes arrive { from { opacity: 0; transform: translateY(-6px); } }
+  @keyframes arrive { from { transform: translateY(-6px); } }
 }
 
 @media (max-width: 1199px) {
@@ -275,6 +275,8 @@ h1 { font: 700 22px/1.15 var(--condensed); }
 @media (max-width: 820px) {
   .app { grid-template-columns: 1fr; height: auto; }
   .map-frame { position: relative; height: 56dvh; }
+  .flood-place { flex: 1 1 200px; min-width: 0; }
+  .flood-place select { flex: 1; min-width: 0; max-width: none; }
   .weather { width: 100%; padding: 8px 12px; }
   .weather .button { margin-top: 4px; }
   .sos { position: static; width: auto; max-height: none; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); }
