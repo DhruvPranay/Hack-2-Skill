@@ -4,4 +4,4 @@ httpx2==2.18.1
 uvicorn[standard]==0.56.0
 networkx==3.7
 shapely==2.2.0
-numpy==2.5.5
+numpy==2.6.0
